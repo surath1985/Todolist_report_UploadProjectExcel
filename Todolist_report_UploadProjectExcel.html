@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ToDo Report Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ===== CSS VARIABLES ===== */
+  :root {
+    --bg: #0d0f14;
+    --surface: #151820;
+    --surface-2: #1c2130;
+    --surface-3: #242a3a;
+    --border: #2a3148;
+    --border-bright: #3d4a6e;
+    --text: #e2e8f5;
+    --text-muted: #7a8aad;
+    --text-dim: #4a5a7a;
+    --accent: #4f8ef7;
+    --accent-glow: rgba(79,142,247,0.15);
+    --accent-2: #7c5af5;
+    --green: #2dd4a0;
+    --green-bg: rgba(45,212,160,0.1);
+    --orange: #f5a623;
+    --orange-bg: rgba(245,166,35,0.1);
+    --red: #f55a5a;
+    --red-bg: rgba(245,90,90,0.1);
+    --font-mono: 'IBM Plex Mono', monospace;
+    --font-sans: 'IBM Plex Sans', sans-serif;
+    --radius: 6px;
+    --radius-lg: 10px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    --transition: 0.2s ease;
+  }
+
+  /* ===== RESET & BASE ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ===== GRID BACKGROUND ===== */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(79,142,247,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,142,247,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ===== LAYOUT ===== */
+  .app { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 24px 20px; }
+
+  /* ===== HEADER ===== */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    border-radius: var(--radius);
+    display: grid; place-items: center;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 16px;
+    color: white;
+    flex-shrink: 0;
+    box-shadow: 0 0 20px rgba(79,142,247,0.3);
+  }
+  .header h1 {
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    color: var(--text);
+  }
+  .header h1 span { color: var(--text-muted); font-weight: 400; }
+
+  /* ===== UPLOAD ZONE ===== */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius-lg);
+    padding: 48px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all var(--transition);
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 0%, var(--accent-glow), transparent 60%);
+    opacity: 0;
+    transition: opacity var(--transition);
+  }
+  .upload-zone:hover { border-color: var(--accent); }
+  .upload-zone:hover::before { opacity: 1; }
+  .upload-zone.drag-over { border-color: var(--accent); background: var(--surface-2); }
+  .upload-zone.drag-over::before { opacity: 1; }
+  .upload-icon {
+    font-size: 36px;
+    margin-bottom: 12px;
+    display: block;
+  }
+  .upload-zone h3 {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .upload-zone p { color: var(--text-muted); font-size: 13px; }
+  .upload-zone input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 16px;
+    border-radius: var(--radius);
+    border: 1px solid transparent;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition);
+    text-decoration: none;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(79,142,247,0.25);
+  }
+  .btn-primary:hover { background: #3a7de8; box-shadow: 0 0 20px rgba(79,142,247,0.4); }
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-muted);
+    border-color: var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--border-bright); color: var(--text); background: var(--surface-2); }
+  .btn-green {
+    background: var(--green-bg);
+    color: var(--green);
+    border-color: rgba(45,212,160,0.3);
+  }
+  .btn-green:hover { background: rgba(45,212,160,0.18); }
+
+  /* ===== LOADING ===== */
+  .loading {
+    display: none;
+    text-align: center;
+    padding: 48px;
+    color: var(--text-muted);
+  }
+  .loading.show { display: block; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ===== MAIN CONTENT ===== */
+  .main-content { display: none; }
+  .main-content.show { display: block; }
+
+  /* ===== SUMMARY CARDS ===== */
+  .summary-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .summary-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .summary-card.total::before { background: var(--accent); }
+  .summary-card.complete::before { background: var(--green); }
+  .summary-card.inprogress::before { background: var(--orange); }
+  .summary-card.notstarted::before { background: var(--red); }
+  .summary-label {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .summary-value {
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1;
+  }
+  .summary-card.total .summary-value { color: var(--accent); }
+  .summary-card.complete .summary-value { color: var(--green); }
+  .summary-card.inprogress .summary-value { color: var(--orange); }
+  .summary-card.notstarted .summary-value { color: var(--red); }
+
+  /* ===== FILTERS ===== */
+  .filters-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 18px;
+    margin-bottom: 20px;
+  }
+  .filters-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 160px; }
+  .filter-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .filter-select, .filter-input {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    outline: none;
+    transition: border-color var(--transition);
+    width: 100%;
+  }
+  .filter-select:focus, .filter-input:focus { border-color: var(--accent); }
+  .filter-select option { background: var(--surface-2); }
+
+  /* Multi-select checkbox dropdown */
+  .multi-select-wrapper { position: relative; }
+  .multi-select-trigger {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: border-color var(--transition);
+    user-select: none;
+  }
+  .multi-select-trigger:hover, .multi-select-trigger.open { border-color: var(--accent); }
+  .multi-select-trigger .arrow { font-size: 10px; color: var(--text-muted); transition: transform var(--transition); }
+  .multi-select-trigger.open .arrow { transform: rotate(180deg); }
+  .multi-select-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0; right: 0;
+    background: var(--surface-2);
+    border: 1px solid var(--border-bright);
+    border-radius: var(--radius);
+    z-index: 100;
+    box-shadow: var(--shadow);
+    display: none;
+    overflow: hidden;
+  }
+  .multi-select-dropdown.open { display: block; }
+  .multi-select-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background var(--transition);
+  }
+  .multi-select-option:hover { background: var(--surface-3); }
+  .multi-select-option input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 14px; height: 14px;
+    cursor: pointer;
+  }
+
+  .filter-actions { display: flex; gap: 8px; align-items: flex-end; }
+
+  /* ===== TABS ===== */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 4px;
+    width: fit-content;
+  }
+  .tab-btn {
+    padding: 8px 20px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all var(--transition);
+    font-weight: 500;
+  }
+  .tab-btn:hover { color: var(--text); background: var(--surface-2); }
+  .tab-btn.active {
+    background: var(--accent);
+    color: white;
+    box-shadow: 0 0 10px rgba(79,142,247,0.3);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ===== TABLE ===== */
+  .table-wrapper {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+  .table-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  .table-count {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .table-scroll { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  thead { position: sticky; top: 0; z-index: 10; }
+  th {
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    padding: 12px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: color var(--transition);
+  }
+  th:hover { color: var(--text); }
+  th .sort-icon { margin-left: 6px; color: var(--text-dim); font-size: 10px; }
+  th.sort-asc .sort-icon::after { content: '▲'; color: var(--accent); }
+  th.sort-desc .sort-icon::after { content: '▼'; color: var(--accent); }
+  th:not(.sort-asc):not(.sort-desc) .sort-icon::after { content: '⇅'; }
+  td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+  tr.data-row { cursor: pointer; transition: background var(--transition); }
+  tr.data-row:hover td { background: var(--surface-2); }
+  tr.data-row.expanded td { background: var(--surface-2); border-bottom: none; }
+  tr.accordion-row td { padding: 0; }
+  tr.accordion-row { background: var(--surface-2); }
+
+  /* ===== STATUS BADGES ===== */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .badge-complete { background: var(--green-bg); color: var(--green); border: 1px solid rgba(45,212,160,0.25); }
+  .badge-inprogress { background: var(--orange-bg); color: var(--orange); border: 1px solid rgba(245,166,35,0.25); }
+  .badge-notstarted { background: var(--red-bg); color: var(--red); border: 1px solid rgba(245,90,90,0.25); }
+  .badge-default { background: var(--surface-3); color: var(--text-muted); border: 1px solid var(--border); }
+
+  /* ===== ACCORDION ===== */
+  .accordion-content {
+    overflow: hidden;
+    max-height: 0;
+    transition: max-height 0.35s cubic-bezier(0.4,0,0.2,1);
+  }
+  .accordion-inner {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    padding: 20px 16px;
+    border-bottom: 2px solid var(--accent);
+  }
+  @media (max-width: 768px) { .accordion-inner { grid-template-columns: 1fr; } }
+  .accordion-section-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .detail-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .detail-key {
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    min-width: 120px;
+    flex-shrink: 0;
+    padding-top: 1px;
+  }
+  .detail-val { color: var(--text); }
+
+  /* ===== NOTES ===== */
+  .notes-list { display: flex; flex-direction: column; gap: 10px; }
+  .note-card {
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+  .note-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .note-author {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .note-date {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .note-text { color: var(--text); font-size: 13px; margin-bottom: 8px; line-height: 1.5; }
+  .note-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+  .note-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .note-tag.action { color: var(--orange); border-color: rgba(245,166,35,0.25); background: var(--orange-bg); }
+  .note-link { color: var(--accent); text-decoration: none; font-size: 12px; }
+  .note-link:hover { text-decoration: underline; }
+  .no-notes { color: var(--text-dim); font-size: 13px; font-style: italic; }
+
+  /* ===== EXPAND INDICATOR ===== */
+  .expand-icon {
+    display: inline-block;
+    width: 20px; height: 20px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    text-align: center;
+    line-height: 18px;
+    font-size: 12px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+    transition: all var(--transition);
+  }
+  tr.data-row.expanded .expand-icon {
+    background: var(--accent-glow);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* ===== TICKETS ===== */
+  .ticket-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .ticket-tag {
+    background: var(--accent-glow);
+    border: 1px solid rgba(79,142,247,0.3);
+    color: var(--accent);
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .not-found { color: var(--text-dim); font-family: var(--font-mono); font-size: 12px; }
+
+  /* ===== EMPTY STATE ===== */
+  .empty-state {
+    text-align: center;
+    padding: 48px 32px;
+    color: var(--text-dim);
+  }
+  .empty-state span { font-size: 32px; display: block; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; }
+
+  /* ===== SCROLLBAR ===== */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border-bright); }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 600px) {
+    .header { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .filters-row { flex-direction: column; }
+    .filter-group { min-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">TD</div>
+      <h1>ToDo Report <span>/ Dashboard</span></h1>
+    </div>
+  </header>
+
+  <!-- UPLOAD ZONE -->
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" id="fileInput" accept=".xlsx,.xls" />
+    <span class="upload-icon">📂</span>
+    <h3>Drop your Excel file here</h3>
+    <p>or click to browse &nbsp;·&nbsp; Accepts .xlsx / .xls</p>
+  </div>
+
+  <!-- LOADING -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>Parsing sheets…</p>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-content" id="mainContent">
+
+    <!-- SUMMARY -->
+    <div class="summary-bar">
+      <div class="summary-card total">
+        <div class="summary-label">Total Tasks</div>
+        <div class="summary-value" id="sumTotal">0</div>
+      </div>
+      <div class="summary-card complete">
+        <div class="summary-label">Complete</div>
+        <div class="summary-value" id="sumComplete">0</div>
+      </div>
+      <div class="summary-card inprogress">
+        <div class="summary-label">In Progress</div>
+        <div class="summary-value" id="sumInProgress">0</div>
+      </div>
+      <div class="summary-card notstarted">
+        <div class="summary-label">Not Started</div>
+        <div class="summary-value" id="sumNotStarted">0</div>
+      </div>
+    </div>
+
+    <!-- FILTERS -->
+    <div class="filters-panel">
+      <div class="filters-row">
+
+        <!-- Search -->
+        <div class="filter-group">
+          <label class="filter-label">Search Subject</label>
+          <input type="text" class="filter-input" id="searchInput" placeholder="Type to search…">
+        </div>
+
+        <!-- Assigned To multi-select -->
+        <div class="filter-group">
+          <label class="filter-label">Assigned To</label>
+          <div class="multi-select-wrapper">
+            <div class="multi-select-trigger" id="assignTrigger" onclick="toggleDropdown('assignDropdown','assignTrigger')">
+              <span id="assignLabel">All</span>
+              <span class="arrow">▼</span>
+            </div>
+            <div class="multi-select-dropdown" id="assignDropdown"></div>
+          </div>
+        </div>
+
+        <!-- Status multi-select -->
+        <div class="filter-group">
+          <label class="filter-label">Status</label>
+          <div class="multi-select-wrapper">
+            <div class="multi-select-trigger" id="statusTrigger" onclick="toggleDropdown('statusDropdown','statusTrigger')">
+              <span id="statusLabel">All</span>
+              <span class="arrow">▼</span>
+            </div>
+            <div class="multi-select-dropdown" id="statusDropdown">
+              <label class="multi-select-option">
+                <input type="checkbox" value="Not Started" onchange="applyFilters()"> Not Started
+              </label>
+              <label class="multi-select-option">
+                <input type="checkbox" value="In Progress" onchange="applyFilters()"> In Progress
+              </label>
+              <label class="multi-select-option">
+                <input type="checkbox" value="Complete" onchange="applyFilters()"> Complete
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="filter-actions">
+          <button class="btn btn-ghost" onclick="clearFilters()">✕ Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('normal', this)">Normal Report</button>
+      <button class="tab-btn" onclick="switchTab('parsed', this)">Parsed Report</button>
+    </div>
+
+    <!-- TAB: NORMAL REPORT -->
+    <div class="tab-panel active" id="tab-normal">
+      <div class="table-wrapper">
+        <div class="table-toolbar">
+          <span class="table-count" id="normalCount">0 tasks</span>
+        </div>
+        <div class="table-scroll">
+          <table id="normalTable">
+            <thead>
+              <tr>
+                <th style="width:32px;"></th>
+                <th onclick="sortTable('normal','Status')" data-col="Status">Status<span class="sort-icon"></span></th>
+                <th onclick="sortTable('normal','Subject')" data-col="Subject">Subject<span class="sort-icon"></span></th>
+                <th onclick="sortTable('normal','AssignedTo')" data-col="AssignedTo">Assigned To<span class="sort-icon"></span></th>
+                <th onclick="sortTable('normal','CreatedDate')" data-col="CreatedDate">Created Date<span class="sort-icon"></span></th>
+              </tr>
+            </thead>
+            <tbody id="normalBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: PARSED REPORT -->
+    <div class="tab-panel" id="tab-parsed">
+      <div class="table-wrapper">
+        <div class="table-toolbar">
+          <span class="table-count" id="parsedCount">0 tasks</span>
+          <button class="btn btn-green" onclick="exportParsed()">⬇ Export to Excel</button>
+        </div>
+        <div class="table-scroll">
+          <table id="parsedTable">
+            <thead>
+              <tr>
+                <th onclick="sortTable('parsed','Tickets')" data-col="Tickets">Ticket Nos<span class="sort-icon"></span></th>
+                <th onclick="sortTable('parsed','Status')" data-col="Status">Status<span class="sort-icon"></span></th>
+                <th onclick="sortTable('parsed','Subject')" data-col="Subject">Subject<span class="sort-icon"></span></th>
+                <th onclick="sortTable('parsed','AssignedTo')" data-col="AssignedTo">Assigned To<span class="sort-icon"></span></th>
+                <th onclick="sortTable('parsed','CreatedDate')" data-col="CreatedDate">Created Date<span class="sort-icon"></span></th>
+              </tr>
+            </thead>
+            <tbody id="parsedBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main-content -->
+</div><!-- /app -->
+
+<script>
+// =============================================
+// DATA STORE
+// =============================================
+let allTodos = [];       // normalized ToDo rows
+let notesMap = {};       // ToDoID → [notes]
+let filteredData = [];   // after filter application
+
+const sortState = {
+  normal: { col: null, dir: 'asc' },
+  parsed: { col: null, dir: 'asc' }
+};
+
+// =============================================
+// EXCEL PARSING
+// =============================================
+
+const fileInput = document.getElementById('fileInput');
+const uploadZone = document.getElementById('uploadZone');
+
+// Drag-and-drop
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file);
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) processFile(fileInput.files[0]);
+});
+
+function processFile(file) {
+  showLoading(true);
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'binary', cellDates: true });
+
+      // Parse ToDoList
+      const todoSheet = wb.Sheets['ToDoList'];
+      if (!todoSheet) throw new Error('Sheet "ToDoList" not found.');
+      const todoRaw = XLSX.utils.sheet_to_json(todoSheet, { defval: '' });
+
+      // Parse ToDoNotes
+      const notesSheet = wb.Sheets['ToDoNotes'];
+      const notesRaw = notesSheet ? XLSX.utils.sheet_to_json(notesSheet, { defval: '' }) : [];
+
+      // Build notes map
+      notesMap = {};
+      notesRaw.forEach(n => {
+        const tid = String(n['ToDoID'] || '').trim();
+        if (!notesMap[tid]) notesMap[tid] = [];
+        notesMap[tid].push({
+          note: String(n['Note'] || ''),
+          action: String(n['Action Needed by Higher Authority'] || ''),
+          attachment: String(n['Attachment'] || ''),
+          link: String(n['Link'] || ''),
+          author: String(n['Author'] || ''),
+          datetime: formatDate(n['Date/Time']),
+          datetimeRaw: n['Date/Time']
+        });
+      });
+
+      // Sort notes: latest first
+      Object.keys(notesMap).forEach(k => {
+        notesMap[k].sort((a, b) => {
+          const da = a.datetimeRaw ? new Date(a.datetimeRaw) : 0;
+          const db = b.datetimeRaw ? new Date(b.datetimeRaw) : 0;
+          return db - da;
+        });
+      });
+
+      // Normalize ToDo rows + extract tickets
+      allTodos = todoRaw.map(row => {
+        const id = String(row['ToDoID'] || '').trim();
+        const subject = String(row['Subject'] || '');
+        const remarks = String(row['Remarks'] || '');
+        const notes = notesMap[id] || [];
+        const tickets = extractTickets(subject, remarks, notes);
+
+        return {
+          id,
+          subject,
+          status: String(row['Status'] || '').trim(),
+          assignedTo: String(row['Assigned To'] || '').trim(),
+          priority: String(row['Priority'] || '').trim(),
+          remarks,
+          addedBy: String(row['Added By'] || '').trim(),
+          lastUpdatedBy: String(row['Last Updated By'] || '').trim(),
+          lastUpdatedOn: formatDate(row['Last Updated On']),
+          createdDate: formatDate(row['Timestamp']),
+          createdDateRaw: row['Timestamp'],
+          tickets,
+          notes
+        };
+      });
+
+      initUI();
+    } catch (err) {
+      alert('Error: ' + err.message);
+      showLoading(false);
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+// =============================================
+// TICKET EXTRACTION
+// =============================================
+
+function extractTickets(subject, remarks, notes) {
+  const pattern = /#(\d{6,})/g;
+  const seen = new Set();
+
+  const findIn = str => {
+    let m;
+    while ((m = pattern.exec(str)) !== null) seen.add('#' + m[1]);
+    pattern.lastIndex = 0;
+  };
+
+  findIn(subject);
+  findIn(remarks);
+  notes.forEach(n => findIn(n.note));
+
+  return seen.size ? [...seen].join(', ') : 'Not Found';
+}
+
+// =============================================
+// DATE FORMATTING
+// =============================================
+
+function formatDate(val) {
+  if (!val) return '';
+  try {
+    const d = val instanceof Date ? val : new Date(val);
+    if (isNaN(d)) return String(val);
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  } catch { return String(val); }
+}
+
+// =============================================
+// UI INIT
+// =============================================
+
+function initUI() {
+  // Populate Assigned To dropdown
+  const names = [...new Set(allTodos.map(t => t.assignedTo).filter(Boolean))].sort();
+  const assignDD = document.getElementById('assignDropdown');
+  assignDD.innerHTML = names.map(n => `
+    <label class="multi-select-option">
+      <input type="checkbox" value="${escHtml(n)}" onchange="applyFilters()"> ${escHtml(n)}
+    </label>
+  `).join('');
+
+  applyFilters();
+  updateSummary(allTodos);
+
+  showLoading(false);
+  document.getElementById('uploadZone').style.display = 'none';
+  document.getElementById('mainContent').classList.add('show');
+}
+
+// =============================================
+// FILTERS
+// =============================================
+
+function getCheckedValues(dropdownId) {
+  return [...document.querySelectorAll(`#${dropdownId} input[type="checkbox"]:checked`)]
+    .map(cb => cb.value);
+}
+
+function applyFilters() {
+  const search = document.getElementById('searchInput').value.toLowerCase().trim();
+  const assignees = getCheckedValues('assignDropdown');
+  const statuses = getCheckedValues('statusDropdown');
+
+  filteredData = allTodos.filter(t => {
+    if (search && !t.subject.toLowerCase().includes(search)) return false;
+    if (assignees.length && !assignees.includes(t.assignedTo)) return false;
+    if (statuses.length && !statuses.includes(t.status)) return false;
+    return true;
+  });
+
+  updateDropdownLabels();
+  renderNormal(filteredData);
+  renderParsed(filteredData);
+}
+
+function updateDropdownLabels() {
+  const a = getCheckedValues('assignDropdown');
+  const s = getCheckedValues('statusDropdown');
+  document.getElementById('assignLabel').textContent = a.length ? a.join(', ').substring(0,30) + (a.join(', ').length > 30 ? '…' : '') : 'All';
+  document.getElementById('statusLabel').textContent = s.length ? s.join(', ') : 'All';
+}
+
+function clearFilters() {
+  document.getElementById('searchInput').value = '';
+  document.querySelectorAll('#assignDropdown input, #statusDropdown input').forEach(cb => cb.checked = false);
+  updateDropdownLabels();
+  applyFilters();
+}
+
+// =============================================
+// DROPDOWN TOGGLE
+// =============================================
+
+function toggleDropdown(ddId, triggerId) {
+  const dd = document.getElementById(ddId);
+  const tr = document.getElementById(triggerId);
+  const isOpen = dd.classList.contains('open');
+
+  // Close all
+  document.querySelectorAll('.multi-select-dropdown.open').forEach(el => el.classList.remove('open'));
+  document.querySelectorAll('.multi-select-trigger.open').forEach(el => el.classList.remove('open'));
+
+  if (!isOpen) {
+    dd.classList.add('open');
+    tr.classList.add('open');
+  }
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.multi-select-wrapper')) {
+    document.querySelectorAll('.multi-select-dropdown.open').forEach(el => el.classList.remove('open'));
+    document.querySelectorAll('.multi-select-trigger.open').forEach(el => el.classList.remove('open'));
+  }
+});
+
+document.getElementById('searchInput').addEventListener('input', applyFilters);
+
+// =============================================
+// SORT
+// =============================================
+
+function sortTable(tab, col) {
+  const ss = sortState[tab];
+  if (ss.col === col) {
+    ss.dir = ss.dir === 'asc' ? 'desc' : 'asc';
+  } else {
+    ss.col = col;
+    ss.dir = 'asc';
+  }
+  // Update th classes
+  const tbl = document.getElementById(tab + 'Table');
+  tbl.querySelectorAll('th').forEach(th => {
+    th.classList.remove('sort-asc', 'sort-desc');
+    if (th.dataset.col === col) th.classList.add('sort-' + ss.dir);
+  });
+  if (tab === 'normal') renderNormal(filteredData);
+  else renderParsed(filteredData);
+}
+
+function getSorted(data, tab) {
+  const { col, dir } = sortState[tab];
+  if (!col) return [...data];
+  return [...data].sort((a, b) => {
+    let va = getFieldVal(a, col);
+    let vb = getFieldVal(b, col);
+    if (col === 'CreatedDate') {
+      va = a.createdDateRaw ? new Date(a.createdDateRaw) : new Date(0);
+      vb = b.createdDateRaw ? new Date(b.createdDateRaw) : new Date(0);
+      return dir === 'asc' ? va - vb : vb - va;
+    }
+    va = String(va).toLowerCase();
+    vb = String(vb).toLowerCase();
+    if (va < vb) return dir === 'asc' ? -1 : 1;
+    if (va > vb) return dir === 'asc' ? 1 : -1;
+    return 0;
+  });
+}
+
+function getFieldVal(row, col) {
+  const map = { Status: 'status', Subject: 'subject', AssignedTo: 'assignedTo', CreatedDate: 'createdDate', Tickets: 'tickets' };
+  return row[map[col] || col] || '';
+}
+
+// =============================================
+// RENDER: NORMAL REPORT
+// =============================================
+
+function renderNormal(data) {
+  const sorted = getSorted(data, 'normal');
+  document.getElementById('normalCount').textContent = sorted.length + ' task' + (sorted.length !== 1 ? 's' : '');
+  const tbody = document.getElementById('normalBody');
+  tbody.innerHTML = '';
+
+  if (!sorted.length) {
+    tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><span>🔍</span><p>No tasks match your filters.</p></div></td></tr>`;
+    return;
+  }
+
+  sorted.forEach(todo => {
+    // Main row
+    const row = document.createElement('tr');
+    row.className = 'data-row';
+    row.dataset.id = todo.id;
+    row.innerHTML = `
+      <td><span class="expand-icon">+</span></td>
+      <td>${badgeHtml(todo.status)}</td>
+      <td>${escHtml(todo.subject)}</td>
+      <td>${escHtml(todo.assignedTo)}</td>
+      <td style="font-family:var(--font-mono);font-size:12px">${escHtml(todo.createdDate)}</td>
+    `;
+    row.addEventListener('click', () => toggleAccordion(row, todo));
+    tbody.appendChild(row);
+
+    // Accordion row
+    const accRow = document.createElement('tr');
+    accRow.className = 'accordion-row';
+    accRow.dataset.for = todo.id;
+    const accTd = document.createElement('td');
+    accTd.colSpan = 5;
+    const content = document.createElement('div');
+    content.className = 'accordion-content';
+    content.dataset.id = todo.id;
+    accTd.appendChild(content);
+    accRow.appendChild(accTd);
+    tbody.appendChild(accRow);
+  });
+}
+
+function toggleAccordion(row, todo) {
+  const isExpanded = row.classList.contains('expanded');
+  const content = document.querySelector(`.accordion-content[data-id="${todo.id}"]`);
+  const icon = row.querySelector('.expand-icon');
+
+  if (isExpanded) {
+    row.classList.remove('expanded');
+    content.style.maxHeight = '0';
+    icon.textContent = '+';
+  } else {
+    row.classList.add('expanded');
+    if (!content.dataset.rendered) {
+      content.innerHTML = buildAccordionInner(todo);
+      content.dataset.rendered = '1';
+    }
+    content.style.maxHeight = content.scrollHeight + 'px';
+    icon.textContent = '−';
+  }
+}
+
+function buildAccordionInner(todo) {
+  const notesHtml = todo.notes.length
+    ? todo.notes.map(n => `
+      <div class="note-card">
+        <div class="note-header">
+          <span class="note-author">${escHtml(n.author || 'Unknown')}</span>
+          <span class="note-date">${escHtml(n.datetime)}</span>
+        </div>
+        <div class="note-text">${escHtml(n.note)}</div>
+        <div class="note-meta">
+          ${n.action ? `<span class="note-tag action">⚡ ${escHtml(n.action)}</span>` : ''}
+          ${n.attachment ? `<a class="note-link" href="${escHtml(n.attachment)}" target="_blank" rel="noopener">📎 Attachment</a>` : ''}
+          ${n.link ? `<a class="note-link" href="${escHtml(n.link)}" target="_blank" rel="noopener">🔗 Link</a>` : ''}
+        </div>
+      </div>
+    `).join('')
+    : '<p class="no-notes">No notes attached.</p>';
+
+  return `
+    <div class="accordion-inner">
+      <div>
+        <div class="accordion-section-title">Details</div>
+        ${detailRow('Priority', todo.priority)}
+        ${detailRow('Remarks', todo.remarks)}
+        ${detailRow('Added By', todo.addedBy)}
+        ${detailRow('Last Updated By', todo.lastUpdatedBy)}
+        ${detailRow('Last Updated On', todo.lastUpdatedOn)}
+      </div>
+      <div>
+        <div class="accordion-section-title">Notes (${todo.notes.length})</div>
+        <div class="notes-list">${notesHtml}</div>
+      </div>
+    </div>
+  `;
+}
+
+function detailRow(key, val) {
+  return `<div class="detail-row"><span class="detail-key">${escHtml(key)}</span><span class="detail-val">${escHtml(val || '—')}</span></div>`;
+}
+
+// =============================================
+// RENDER: PARSED REPORT
+// =============================================
+
+function renderParsed(data) {
+  const sorted = getSorted(data, 'parsed');
+  document.getElementById('parsedCount').textContent = sorted.length + ' task' + (sorted.length !== 1 ? 's' : '');
+  const tbody = document.getElementById('parsedBody');
+  tbody.innerHTML = '';
+
+  if (!sorted.length) {
+    tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><span>🔍</span><p>No tasks match your filters.</p></div></td></tr>`;
+    return;
+  }
+
+  sorted.forEach(todo => {
+    const tr = document.createElement('tr');
+    const ticketHtml = todo.tickets === 'Not Found'
+      ? '<span class="not-found">Not Found</span>'
+      : `<div class="ticket-tags">${todo.tickets.split(', ').map(t => `<span class="ticket-tag">${escHtml(t)}</span>`).join('')}</div>`;
+
+    tr.innerHTML = `
+      <td>${ticketHtml}</td>
+      <td>${badgeHtml(todo.status)}</td>
+      <td>${escHtml(todo.subject)}</td>
+      <td>${escHtml(todo.assignedTo)}</td>
+      <td style="font-family:var(--font-mono);font-size:12px">${escHtml(todo.createdDate)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// =============================================
+// EXPORT
+// =============================================
+
+function exportParsed() {
+  const sorted = getSorted(filteredData, 'parsed');
+  const rows = sorted.map(t => ({
+    'Ticket Nos': t.tickets,
+    'Status': t.status,
+    'Subject': t.subject,
+    'Assigned To': t.assignedTo,
+    'Created Date': t.createdDate
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Parsed Report');
+  XLSX.writeFile(wb, 'parsed_report.xlsx');
+}
+
+// =============================================
+// SUMMARY
+// =============================================
+
+function updateSummary(data) {
+  document.getElementById('sumTotal').textContent = data.length;
+  document.getElementById('sumComplete').textContent = data.filter(t => t.status === 'Complete').length;
+  document.getElementById('sumInProgress').textContent = data.filter(t => t.status === 'In Progress').length;
+  document.getElementById('sumNotStarted').textContent = data.filter(t => t.status === 'Not Started').length;
+}
+
+// =============================================
+// TABS
+// =============================================
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// =============================================
+// HELPERS
+// =============================================
+
+function badgeHtml(status) {
+  const map = {
+    'Complete': 'badge-complete',
+    'In Progress': 'badge-inprogress',
+    'Not Started': 'badge-notstarted'
+  };
+  const cls = map[status] || 'badge-default';
+  return `<span class="badge ${cls}">${escHtml(status || '—')}</span>`;
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function showLoading(show) {
+  document.getElementById('loading').classList.toggle('show', show);
+  if (show) document.getElementById('uploadZone').style.opacity = '0.4';
+  else document.getElementById('uploadZone').style.opacity = '1';
+}
+</script>
+</body>
+</html>
